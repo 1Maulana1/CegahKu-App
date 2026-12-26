@@ -30,7 +30,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,16 +47,26 @@ import id.cegahku.app.ui.theme.BlueDark
 import id.cegahku.app.ui.theme.BlueSoft
 import id.cegahku.app.ui.theme.CardWhite
 
+private val answersSaver = listSaver<SnapshotStateMap<String, AnswerLevel>, String>(
+    save = { map -> map.map { "${it.key}=${it.value.name}" } },
+    restore = { saved ->
+        mutableStateMapOf<String, AnswerLevel>().apply {
+            saved.forEach { put(it.substringBefore('='), AnswerLevel.valueOf(it.substringAfter('='))) }
+        }
+    },
+)
+
 /**
  * Cek gejala dan asupan: orang tua menjawab pertanyaan tentang gejala, riwayat penyakit, lingkungan, dan asupan makan anak.
  * Data ibu (tinggi, LILA, Hb, penyakit, risiko) tidak diisi di sini karena diisi tenaga kesehatan.
  * Jawaban dikirim ke tenaga kesehatan; hasilnya berupa rekomendasi, bukan diagnosis.
  */
 @Composable
-fun CheckScreen(onBack: () -> Unit, onSubmitted: (String) -> Unit) {
+fun CheckScreen(workerId: String?, onBack: () -> Unit, onSubmitted: (String) -> Unit) {
     val repo = DemoRepository
-    val answers = remember { mutableStateMapOf<String, AnswerLevel>() }
-    var note by remember { mutableStateOf("") }
+    // rememberSaveable: isian tidak hilang saat layar diputar
+    val answers = rememberSaveable(saver = answersSaver) { mutableStateMapOf<String, AnswerLevel>() }
+    var note by rememberSaveable { mutableStateOf("") }
     val groups = repo.checkQuestions.groupBy { it.group }
     val total = repo.checkQuestions.size
 
@@ -71,7 +83,7 @@ fun CheckScreen(onBack: () -> Unit, onSubmitted: (String) -> Unit) {
             item {
                 SoftCard(Modifier.fillMaxWidth()) {
                     Text("Untuk ${repo.child.name} · ${repo.latest().ageMonths} bulan", style = MaterialTheme.typography.titleSmall)
-                    MutedText("Jawaban dikirim ke tenaga kesehatan untuk ditinjau. Setelah rekomendasi diterima, chat dengan tenaga kesehatan terbuka.")
+                    MutedText("Jawaban dikirim ke ${repo.recipient(workerId).name} untuk ditinjau. Setelah rekomendasi diterima, chat dengan tenaga kesehatan terbuka.")
                     MutedText("Data ibu (tinggi, LILA, Hb, penyakit) diisi oleh tenaga kesehatan, jadi tidak perlu Anda isi.")
                 }
             }
@@ -105,7 +117,7 @@ fun CheckScreen(onBack: () -> Unit, onSubmitted: (String) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Button(
-                onClick = { onSubmitted(repo.submitCheck(answers.toMap(), note)) },
+                onClick = { onSubmitted(repo.submitCheck(answers.toMap(), note, workerId)) },
                 enabled = answers.size == total,
                 modifier = Modifier.fillMaxWidth(),
             ) {

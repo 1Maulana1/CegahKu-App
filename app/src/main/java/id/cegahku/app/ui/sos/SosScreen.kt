@@ -47,7 +47,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,21 +88,20 @@ private val steps = listOf("SOS terkirim", "Diterima rumah sakit", "Ambulans ber
 @Composable
 fun SosScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    var phase by remember { mutableStateOf(SosPhase.Siap) }
-    var count by remember { mutableIntStateOf(5) }
-    var stepIndex by remember { mutableIntStateOf(0) }
-    var condition by remember { mutableStateOf("Persalinan") }
+    var phase by rememberSaveable { mutableStateOf(SosPhase.Siap) }
+    var count by rememberSaveable { mutableIntStateOf(5) }
+    var stepIndex by rememberSaveable { mutableIntStateOf(0) }
+    var condition by rememberSaveable { mutableStateOf("Persalinan") }
 
     LaunchedEffect(phase) {
         when (phase) {
             SosPhase.HitungMundur -> {
-                count = 5
                 while (count > 0) { delay(1000); count-- }
                 stepIndex = 0
                 phase = SosPhase.Terkirim
             }
             SosPhase.Terkirim -> {
-                for (i in 1..3) { delay(4000); stepIndex = i }
+                while (stepIndex < steps.lastIndex) { delay(4000); stepIndex++ }
             }
             SosPhase.Siap -> Unit
         }
@@ -122,7 +121,7 @@ fun SosScreen(onBack: () -> Unit) {
 
         AnimatedContent(targetState = phase, label = "fase") { p ->
             when (p) {
-                SosPhase.Siap -> ReadyContent(condition, onCondition = { condition = it }, onPress = { phase = SosPhase.HitungMundur })
+                SosPhase.Siap -> ReadyContent(condition, onCondition = { condition = it }, onPress = { count = 5; phase = SosPhase.HitungMundur })
                 SosPhase.HitungMundur -> CountdownContent(count, onCancel = { phase = SosPhase.Siap })
                 SosPhase.Terkirim -> SentContent(condition, stepIndex)
             }
@@ -171,7 +170,7 @@ private fun ReadyContent(condition: String, onCondition: (String) -> Unit, onPre
                 }
             }
         }
-        MutedText("Lokasi Anda dikirim otomatis ke rumah sakit.")
+        MutedText("Prototipe: belum ada lokasi atau pesan yang terkirim. Untuk keadaan darurat, telepon 112.")
     }
 }
 

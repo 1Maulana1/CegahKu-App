@@ -46,6 +46,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,7 +68,7 @@ import id.cegahku.app.ui.theme.StatusAmber
 import id.cegahku.app.ui.theme.StatusGreen
 
 @Composable
-fun ConsultationScreen(onOpenChat: (String) -> Unit, onStartCheck: () -> Unit) {
+fun ConsultationScreen(onOpenChat: (String) -> Unit, onStartCheck: (String?) -> Unit) {
     val repo = DemoRepository
     LazyColumn(
         modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
@@ -109,12 +110,12 @@ fun ConsultationScreen(onOpenChat: (String) -> Unit, onStartCheck: () -> Unit) {
             SoftCard(Modifier.fillMaxWidth()) {
                 Text("Mulai dari cek gejala dan asupan", style = MaterialTheme.typography.titleSmall)
                 MutedText("Jawab beberapa pertanyaan dulu. Tenaga kesehatan meninjau hasilnya dan mengirim rekomendasi, baru chat terbuka.")
-                Button(onClick = onStartCheck) { Text("Mulai cek") }
+                Button(onClick = { onStartCheck(null) }) { Text("Mulai cek") }
             }
         }
         item { SectionHeader("Tenaga kesehatan") }
         items(repo.workers, key = { it.id }) { w ->
-            Surface(shape = RoundedCornerShape(22.dp), color = CardWhite, onClick = { repo.openConsultationFor(w)?.let { onOpenChat(it.id) } ?: onStartCheck() }, modifier = Modifier.fillMaxWidth()) {
+            Surface(shape = RoundedCornerShape(22.dp), color = CardWhite, onClick = { repo.openConsultationFor(w)?.let { onOpenChat(it.id) } ?: onStartCheck(w.id) }, modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Avatar(w.initials)
                     Spacer(Modifier.width(12.dp))
@@ -133,7 +134,7 @@ fun ConsultationScreen(onOpenChat: (String) -> Unit, onStartCheck: () -> Unit) {
 fun ChatScreen(consultationId: String, onBack: () -> Unit) {
     val repo = DemoRepository
     val c = repo.findConsultation(consultationId)
-    var text by remember { mutableStateOf("") }
+    var text by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
     val count = c?.messages?.size ?: 0
     val hasRec = c?.recommendation != null

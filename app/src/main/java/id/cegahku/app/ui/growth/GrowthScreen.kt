@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,23 +32,21 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import id.cegahku.app.data.DemoRepository
-import id.cegahku.app.domain.GrowthStatus
 import id.cegahku.app.domain.WhoGrowthCalculator
 import id.cegahku.app.ui.components.GrowthChart
 import id.cegahku.app.ui.components.MascotPose
 import id.cegahku.app.ui.components.MascotStage
 import id.cegahku.app.ui.components.MutedText
 import id.cegahku.app.ui.components.SoftCard
-import id.cegahku.app.ui.components.StatusChip
 import id.cegahku.app.ui.home.fmt
 import id.cegahku.app.ui.theme.SosRed
-import id.cegahku.app.ui.theme.StatusAmber
 import kotlinx.coroutines.delay
 
 @Composable
@@ -56,9 +55,8 @@ fun GrowthScreen(onConsult: () -> Unit) {
     val records = repo.growth
     val latest = records.last()
     val status = WhoGrowthCalculator.status(latest.zHeightForAge)
-    val slowing = WhoGrowthCalculator.isSlowing(records)
 
-    var showDialog by remember { mutableStateOf(false) }
+    var showDialog by rememberSaveable { mutableStateOf(false) }
     var justMeasured by remember { mutableStateOf(false) }
     LaunchedEffect(justMeasured) {
         if (justMeasured) { delay(3500); justMeasured = false }
@@ -82,12 +80,7 @@ fun GrowthScreen(onConsult: () -> Unit) {
             SoftCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StatusChip(status)
-                        Text(status.friendly, style = MaterialTheme.typography.titleMedium)
                         Text("${fmt(latest.heightCm)} cm · ${fmt(latest.weightKg)} kg · ${latest.ageMonths} bulan", style = MaterialTheme.typography.bodyMedium)
-                        if (slowing) {
-                            Text("Kurva melambat dua bulan berturut-turut.", color = StatusAmber, style = MaterialTheme.typography.bodySmall)
-                        }
                     }
                     MascotStage(
                         pose = if (justMeasured) MascotPose.Ukur else MascotPose.forStatus(status),
@@ -99,21 +92,15 @@ fun GrowthScreen(onConsult: () -> Unit) {
                     Button(onClick = { showDialog = true }, enabled = repo.canAddGrowth(), shape = RoundedCornerShape(14.dp)) {
                         Icon(Icons.Outlined.Add, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
-                        Text("Catat bulan ini")
+                        Text(if (repo.measuredThisMonth()) "Ubah bulan ini" else "Catat bulan ini")
                     }
-                    if (status == GrowthStatus.PerluPerhatian) {
-                        Button(
-                            onClick = onConsult,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = SosRed),
-                        ) { Text("Cek gejala dan asupan") }
-                    }
+                    OutlinedButton(onClick = onConsult, shape = RoundedCornerShape(14.dp)) { Text("Cek gejala") }
                 }
             }
         }
         item {
             SoftCard(Modifier.fillMaxWidth()) {
-                Text("Kurva z-score", style = MaterialTheme.typography.titleSmall)
+                Text("Kurva tinggi badan (cm)", style = MaterialTheme.typography.titleSmall)
                 GrowthChart(records, Modifier.fillMaxWidth().height(200.dp))
                 MutedText("Kurva ini menunjukkan tren tinggi badan. Penilaian dan rekomendasi diberikan oleh tenaga kesehatan.")
             }
@@ -124,9 +111,8 @@ fun GrowthScreen(onConsult: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Bulan ke-${r.ageMonths}", style = MaterialTheme.typography.titleSmall)
-                        MutedText("${fmt(r.heightCm)} cm · ${fmt(r.weightKg)} kg · z ${fmt(r.zHeightForAge)}")
+                        MutedText("${fmt(r.heightCm)} cm · ${fmt(r.weightKg)} kg")
                     }
-                    StatusChip(WhoGrowthCalculator.status(r.zHeightForAge))
                 }
             }
         }
@@ -146,8 +132,8 @@ fun GrowthScreen(onConsult: () -> Unit) {
 
 @Composable
 private fun MeasureDialog(onDismiss: () -> Unit, onSave: (Double, Double) -> Unit) {
-    var weight by remember { mutableStateOf("") }
-    var height by remember { mutableStateOf("") }
+    var weight by rememberSaveable { mutableStateOf("") }
+    var height by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,

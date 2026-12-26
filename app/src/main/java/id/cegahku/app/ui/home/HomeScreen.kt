@@ -2,6 +2,8 @@ package id.cegahku.app.ui.home
 
 import androidx.compose.material.icons.outlined.Description
 
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,7 +65,6 @@ import id.cegahku.app.ui.components.MascotStage
 import id.cegahku.app.ui.components.MutedText
 import id.cegahku.app.ui.components.SectionHeader
 import id.cegahku.app.ui.components.SoftCard
-import id.cegahku.app.ui.components.StatusChip
 import id.cegahku.app.ui.theme.CardWhite
 import id.cegahku.app.ui.theme.Ink
 import id.cegahku.app.ui.theme.InkMuted
@@ -83,7 +84,7 @@ fun HomeScreen(
     onOpenConsultations: () -> Unit,
     onOpenChat: (String) -> Unit,
     onSos: () -> Unit,
-    onStartCheck: () -> Unit,
+    onStartCheck: (String?) -> Unit,
     onOpenHistory: () -> Unit,
     onOpenMother: () -> Unit,
 ) {
@@ -104,14 +105,14 @@ fun HomeScreen(
                 ageMonths = latest.ageMonths,
                 heightCm = latest.heightCm,
                 status = status,
-                onPrimary = if (status == GrowthStatus.PerluPerhatian) onStartCheck else onOpenGrowth,
+                onPrimary = { if (status == GrowthStatus.PerluPerhatian) onStartCheck(null) else onOpenGrowth() },
             )
         }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 FeatureCircle("Pertumbuhan", Icons.Outlined.Straighten, PastelPink, onOpenGrowth)
-                FeatureCircle("Makan", Icons.Outlined.Restaurant, PastelMint, onStartCheck)
-                FeatureCircle("ASI/MP-ASI", Icons.Outlined.WaterDrop, PastelSky, onStartCheck)
+                FeatureCircle("Makan", Icons.Outlined.Restaurant, PastelMint) { onStartCheck(null) }
+                FeatureCircle("ASI/MP-ASI", Icons.Outlined.WaterDrop, PastelSky) { onStartCheck(null) }
                 FeatureCircle("Data ibu", Icons.Outlined.PregnantWoman, PastelButter, onOpenMother)
             }
         }
@@ -119,7 +120,7 @@ fun HomeScreen(
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(repo.workers) { w ->
-                    WorkerCard(w) { repo.openConsultationFor(w)?.let { onOpenChat(it.id) } ?: onStartCheck() }
+                    WorkerCard(w) { repo.openConsultationFor(w)?.let { onOpenChat(it.id) } ?: onStartCheck(w.id) }
                 }
             }
         }
@@ -140,6 +141,13 @@ fun HomeScreen(
 
 fun fmt(v: Double) = String.format(java.util.Locale.forLanguageTag("id-ID"), "%.1f", v)
 
+/** Fitur yang belum dibuat tetap memberi respons saat ditekan. */
+@Composable
+private fun comingSoon(feature: String): () -> Unit {
+    val context = LocalContext.current
+    return { Toast.makeText(context, "$feature belum tersedia di prototipe", Toast.LENGTH_SHORT).show() }
+}
+
 @Composable
 private fun Greeting(motherName: String, childName: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -149,7 +157,7 @@ private fun Greeting(motherName: String, childName: String) {
             Text("Halo, Bu ${motherName.substringBefore(" ")}", color = InkMuted, style = MaterialTheme.typography.bodySmall)
             Text("Bagaimana kabar $childName hari ini?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
-        Surface(shape = CircleShape, color = CardWhite, modifier = Modifier.size(44.dp), onClick = {}) {
+        Surface(shape = CircleShape, color = CardWhite, modifier = Modifier.size(44.dp), onClick = comingSoon("Notifikasi")) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(Icons.Outlined.Notifications, contentDescription = "Notifikasi", tint = Ink)
                 Box(Modifier.size(8.dp).offset(7.dp, (-8).dp).clip(CircleShape).background(Color(0xFFD0453B)))
@@ -161,7 +169,7 @@ private fun Greeting(motherName: String, childName: String) {
 @Composable
 private fun SearchBox() {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Surface(shape = RoundedCornerShape(18.dp), color = CardWhite, modifier = Modifier.weight(1f).height(52.dp)) {
+        Surface(shape = RoundedCornerShape(18.dp), color = CardWhite, modifier = Modifier.weight(1f).height(52.dp), onClick = comingSoon("Pencarian")) {
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Search, contentDescription = null, tint = InkMuted)
                 Spacer(Modifier.width(10.dp))
@@ -169,7 +177,7 @@ private fun SearchBox() {
             }
         }
         Spacer(Modifier.width(10.dp))
-        Surface(shape = RoundedCornerShape(16.dp), color = Blue, modifier = Modifier.size(52.dp), onClick = {}) {
+        Surface(shape = RoundedCornerShape(16.dp), color = Blue, modifier = Modifier.size(52.dp), onClick = comingSoon("Filter")) {
             Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Tune, contentDescription = "Filter", tint = CardWhite) }
         }
     }
@@ -185,9 +193,8 @@ private fun HeroCard(childName: String, ageMonths: Int, heightCm: Double, status
 
             Column(Modifier.fillMaxWidth(0.58f).fillMaxHeight().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("$childName · $ageMonths bulan", color = CardWhite, style = MaterialTheme.typography.titleLarge)
-                StatusChip(status)
                 Text(
-                    if (status == GrowthStatus.PerluPerhatian) "Tinggi $childName perlu dipantau lebih dekat. Isi cek gejala dan asupan ya."
+                    if (status == GrowthStatus.PerluPerhatian) "Tinggi ${fmt(heightCm)} cm. Isi cek gejala dan asupan ya."
                     else "Tinggi ${fmt(heightCm)} cm. Ukur lagi bulan depan.",
                     color = CardWhite.copy(alpha = 0.92f),
                     style = MaterialTheme.typography.bodySmall,

@@ -19,6 +19,8 @@ import id.cegahku.app.data.model.Recommendation
 import id.cegahku.app.domain.GrowthStatus
 import id.cegahku.app.domain.WhoGrowthCalculator
 import java.time.LocalTime
+import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 import java.time.format.DateTimeFormatter
 
 /**
@@ -53,6 +55,9 @@ object DemoRepository {
 
     var shareDataInConsultation by mutableStateOf(true)
 
+    /** Bulan pengukuran terakhir. Data contoh dianggap diukur bulan lalu. */
+    private var lastMeasured by mutableStateOf(YearMonth.now().minusMonths(1))
+
     val workers = listOf(
         HealthWorker("dok-1", "dr. Ratna Prameswari", "Dokter spesialis anak", "RP", online = true),
         HealthWorker("dok-2", "Bidan Sri Lestari", "Bidan puskesmas", "SL", online = true),
@@ -78,7 +83,7 @@ object DemoRepository {
             worker = workers[0],
             topic = "Tinggi Raka tidak naik",
             messages = mutableStateListOf(
-                Message(true, "Selamat pagi dok. Tinggi Raka di aplikasi merah dan tidak naik dua bulan ini. Dia susah makan sayur.", "07.48"),
+                Message(true, "Selamat pagi dok. Tinggi Raka sepertinya hampir tidak naik dua bulan ini. Dia susah makan sayur.", "07.48"),
             ),
             status = ConsultationStatus.Menunggu,
             recommendation = Recommendation(
@@ -111,18 +116,30 @@ object DemoRepository {
 
     fun latest(): GrowthRecord = growth.last()
 
-    fun canAddGrowth(): Boolean = latest().ageMonths < MAX_CHILD_AGE_MONTHS
+    fun measuredThisMonth(): Boolean = lastMeasured == YearMonth.now()
 
+    fun canAddGrowth(): Boolean = measuredThisMonth() || latest().ageMonths < MAX_CHILD_AGE_MONTHS
+
+    /** Satu pengukuran per bulan: mencatat lagi di bulan yang sama memperbaiki data bulan itu. */
     fun addGrowth(weightKg: Double, heightCm: Double) {
         if (!canAddGrowth()) return
-        growth.add(record(latest().ageMonths + 1, weightKg, heightCm))
+        if (measuredThisMonth()) {
+            growth[growth.lastIndex] = record(latest().ageMonths, weightKg, heightCm)
+            return
+        }
+        val now = YearMonth.now()
+        val elapsed = ChronoUnit.MONTHS.between(lastMeasured, now).toInt().coerceAtLeast(1)
+        growth.add(record(minOf(latest().ageMonths + elapsed, MAX_CHILD_AGE_MONTHS), weightKg, heightCm))
+        lastMeasured = now
     }
 
     fun findConsultation(id: String): Consultation? = consultations.firstOrNull { it.id == id }
 
-    /** Percakapan yang sudah terbuka (rekomendasi sudah diterima) dengan tenaga kesehatan ini. */
-    fun openConsultationFor(worker: HealthWorker): Consultation? =
-        consultations.firstOrNull { it.worker.id == worker.id && it.status != ConsultationStatus.Selesai && it.recommendation != null }
+    /** Konsultasi berjalan dengan tenaga kesehatan ini: utamakan yang chat-nya terbuka, lalu yang masih ditinjau. */
+    fun openConsultationFor(worker: HealthWorker): Consultation? {
+        val active = consultations.filter { it.worker.id == worker.id && it.status != ConsultationStatus.Selesai }
+        return active.firstOrNull { !it.locked } ?: active.firstOrNull()
+    }
 
     /** Pesan hanya bisa dikirim setelah tenaga kesehatan mengirim rekomendasi. */
     fun sendMessage(consultationId: String, text: String) {
@@ -133,15 +150,22 @@ object DemoRepository {
     }
 
     /** Jawaban cek gejala dan asupan dikirim ke tenaga kesehatan. Chat terkunci sampai rekomendasi diterima. */
-    fun submitCheck(answers: Map<String, AnswerLevel>, note: String): String {
-        val worker = workers.firstOrNull { it.online } ?: workers.first()
-        val id = "k-" + System.currentTimeMillis()
-        val messages = mutableStateListOf<Message>()
+    fun submitCheck(answers: Map<String, AnswerLevel>, note: String, workerId: String? = null): String {
+        val worker = recipient(workerId)
+        // cek yang masih ditinjau diperbarui, bukan digandakan
+        val pending = consultations.firstOrNull { it.worker.id == worker.id && it.locked }
+        if (pending != null) consultations.remove(pending)
+        val id = pending?.id ?: ("k-" + System.currentTimeMillis())
+        val messages = pending?.messages ?: mutableStateListOf<Message>()
         if (note.isNotBlank()) messages.add(Message(true, note.trim(), nowText()))
         val topic = if (note.isBlank()) "Cek gejala dan asupan" else note.trim().take(40)
         consultations.add(0, Consultation(id, worker, topic, messages, ConsultationStatus.Ditinjau, answers))
         return id
     }
+
+    /** Tenaga kesehatan yang dipilih pasien; tanpa pilihan, yang pertama online. */
+    fun recipient(workerId: String?): HealthWorker =
+        workers.firstOrNull { it.id == workerId } ?: workers.firstOrNull { it.online } ?: workers.first()
 
     /** Rekomendasi terbaru dulu. Hanya teks dan pengirimnya, tanpa skor atau kategori risiko. */
     fun recommendations(): List<Pair<Consultation, Recommendation>> =
@@ -165,7 +189,7 @@ object DemoRepository {
         val points = mutableListOf<String>()
         val titles = mutableListOf<String>()
 
-        if (listOf("G2", "G3", "G4", "G5").any { level(c, it) > 0.0 }) {
+        if (listOf("G1", "G2", "G3", "G4", "G5").any { level(c, it) > 0.0 }) {
             titles.add("Perbaiki asupan makan anak")
             points.add("Beri protein hewani (telur, ikan, hati ayam, daging) setiap hari. Atur makan 3 kali utama dan 2 kali selingan, dan tambah ragam pangan sampai 5 kelompok atau lebih.")
         }
@@ -173,10 +197,11 @@ object DemoRepository {
             titles.add("Jaga kebersihan dan kesehatan anak")
             points.add("Cuci tangan dengan sabun, pakai air bersih dan jamban sehat. Saat anak sakit tetap beri makan sedikit-sedikit tapi sering, dan periksakan ke puskesmas bila diare atau batuk tidak membaik.")
         }
-        if (WhoGrowthCalculator.status(latest().zHeightForAge) == GrowthStatus.PerluPerhatian) {
+        val status = WhoGrowthCalculator.status(latest().zHeightForAge)
+        if (status == GrowthStatus.PerluPerhatian) {
             titles.add("Periksakan anak ke puskesmas")
             points.add("Sebaiknya anak diperiksa langsung di puskesmas atau rumah sakit. Tenaga kesehatan akan membantu bila perlu rujukan.")
-        } else if (WhoGrowthCalculator.isSlowing(growth)) {
+        } else if (status == GrowthStatus.PerluDipantau || WhoGrowthCalculator.isSlowing(growth)) {
             titles.add("Pantau pertumbuhan lebih dekat")
             points.add("Timbang dan ukur panjang badan anak tiap bulan di posyandu supaya pertumbuhannya terpantau lebih dekat.")
         }

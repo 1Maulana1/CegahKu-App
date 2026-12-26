@@ -25,42 +25,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import id.cegahku.app.domain.GrowthStatus
 import id.cegahku.app.ui.theme.CardWhite
 import id.cegahku.app.ui.theme.InkMuted
 import id.cegahku.app.ui.theme.Blue
 import id.cegahku.app.ui.theme.BlueDark
 import id.cegahku.app.ui.theme.BlueSoft
-import id.cegahku.app.ui.theme.SosRed
-import id.cegahku.app.ui.theme.SosRedSoft
-import id.cegahku.app.ui.theme.StatusAmber
-import id.cegahku.app.ui.theme.StatusAmberSoft
-import id.cegahku.app.ui.theme.StatusGreen
-import id.cegahku.app.ui.theme.StatusGreenSoft
 
 @Composable
 fun Avatar(initials: String, modifier: Modifier = Modifier, size: Dp = 44.dp, bg: Color = BlueSoft, fg: Color = BlueDark) {
     Box(modifier.size(size).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
         Text(initials, color = fg, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
-    }
-}
-
-fun statusColors(status: GrowthStatus): Pair<Color, Color> = when (status) {
-    GrowthStatus.SesuaiUmur -> StatusGreenSoft to StatusGreen
-    GrowthStatus.PerluDipantau -> StatusAmberSoft to StatusAmber
-    GrowthStatus.PerluPerhatian -> SosRedSoft to SosRed
-}
-
-@Composable
-fun StatusChip(status: GrowthStatus, modifier: Modifier = Modifier) {
-    val (bg, fg) = statusColors(status)
-    Row(
-        modifier.clip(RoundedCornerShape(50)).background(bg).padding(horizontal = 10.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(7.dp).clip(CircleShape).background(fg))
-        Spacer(Modifier.width(6.dp))
-        Text(status.label, color = fg, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
     }
 }
 

@@ -35,7 +35,8 @@ object Routes {
     const val PROFILE = "profile"
     const val SOS = "sos"
     const val CHAT = "chat/{id}"
-    const val CHECK = "check"
+    const val CHECK = "check?worker={worker}"
+    fun check(workerId: String? = null) = if (workerId == null) "check" else "check?worker=$workerId"
     const val HISTORY = "history"
     const val REC = "rec/{id}"
     fun rec(id: String) = "rec/$id"
@@ -58,17 +59,21 @@ fun CegahKuNavGraph() {
                     onOpenConsultations = { nav.navigateTab(Routes.CONSULT) },
                     onOpenChat = { nav.navigate(Routes.chat(it)) },
                     onSos = { nav.navigate(Routes.SOS) },
-                    onStartCheck = { nav.navigate(Routes.CHECK) },
+                    onStartCheck = { nav.navigate(Routes.check(it)) },
                     onOpenHistory = { nav.navigate(Routes.HISTORY) },
                     onOpenMother = { nav.navigateTab(Routes.PROFILE) },
                 )
             }
-            composable(Routes.GROWTH) { GrowthScreen(onConsult = { nav.navigate(Routes.CHECK) }) }
+            composable(Routes.GROWTH) { GrowthScreen(onConsult = { nav.navigate(Routes.check()) }) }
             composable(Routes.CONSULT) {
-                ConsultationScreen(onOpenChat = { nav.navigate(Routes.chat(it)) }, onStartCheck = { nav.navigate(Routes.CHECK) })
+                ConsultationScreen(onOpenChat = { nav.navigate(Routes.chat(it)) }, onStartCheck = { nav.navigate(Routes.check(it)) })
             }
-            composable(Routes.CHECK) {
+            composable(
+                Routes.CHECK,
+                arguments = listOf(navArgument("worker") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { e ->
                 CheckScreen(
+                    workerId = e.arguments?.getString("worker"),
                     onBack = { nav.popBackStack() },
                     onSubmitted = { id -> nav.navigate(Routes.chat(id)) { popUpTo(Routes.CHECK) { inclusive = true } } },
                 )
